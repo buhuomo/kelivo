@@ -1,0 +1,48 @@
+--- /root/workspace/kelivo_src/lib/features/chat/pages/html_preview_page.dart	2026-12-25 00:41:14.215599985 +0800
++++ /sdcard/Download/DSH-Go/kelivo_patch/html_preview_page.dart	2026-12-31 18:04:27.920036562 +0800
+@@ -1,5 +1,10 @@
++import 'dart:async';
++
++import 'package:file_picker/file_picker.dart';
+ import 'package:flutter/material.dart';
+ import 'package:webview_flutter/webview_flutter.dart';
++import 'package:webview_flutter_android/webview_flutter_android.dart';
++
+ import '../../../l10n/app_localizations.dart';
+ 
+ class HtmlPreviewPage extends StatefulWidget {
+@@ -17,8 +22,33 @@
+   @override
+   void initState() {
+     super.initState();
+-    _controller = WebViewController()
++    final controller = WebViewController()
+       ..setJavaScriptMode(JavaScriptMode.unrestricted);
++    _controller = controller;
++
++    // Android WebView 默认不处理 <input type="file">。
++    // 把文件选择请求接到 FilePicker，聊天里的 HTML 才能选本地图片。
++    final platform = controller.platform;
++    if (platform is AndroidWebViewController) {
++      unawaited(platform.setOnShowFileSelector(_pickFiles));
++    }
++  }
++
++  Future<List<String>> _pickFiles(FileSelectorParams params) async {
++    final wantsImage = params.acceptTypes.any(
++      (type) => type.toLowerCase().startsWith('image/'),
++    );
++
++    final result = await FilePicker.platform.pickFiles(
++      type: wantsImage ? FileType.image : FileType.any,
++      allowMultiple: params.mode == FileSelectorMode.openMultiple,
++    );
++
++    return result?.files
++            .map((file) => file.path)
++            .whereType<String>()
++            .toList() ??
++        <String>[];
+   }
+ 
+   @override
